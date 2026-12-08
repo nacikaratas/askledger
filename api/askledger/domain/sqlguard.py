@@ -28,7 +28,7 @@ _FORBIDDEN_NODE_NAMES = (
     "Into",  # SELECT ... INTO new_table
     "Lock",  # FOR UPDATE / FOR SHARE take row locks
     "Parameter", "Placeholder", "SessionParameter",
-    "CurrentUser", "CurrentSchema", "CurrentCatalog",
+    "CurrentUser", "CurrentSchema", "CurrentCatalog", "CurrentVersion", "SessionUser",
     "Pivot", "Unnest", "Lateral", "TableFromRows", "Values",
 )  # fmt: skip
 FORBIDDEN_NODES: tuple[type[exp.Expression], ...] = tuple(
@@ -79,7 +79,7 @@ def validate(sql: str, allowed_tables: frozenset[str], max_rows: int = DEFAULT_M
     return GuardedSql(sql=tree.sql(dialect=DIALECT), tables=tables, limit_applied=limit_applied)
 
 
-def _check_node(node: exp.Expression) -> None:
+def _check_node(node: exp.Expr) -> None:
     if isinstance(node, FORBIDDEN_NODES):
         raise UnsafeSqlError(f"Not allowed in a read-only question: {_describe(node)}.")
     if isinstance(node, exp.Anonymous) and str(node.name).lower() not in ALLOWED_ANONYMOUS_FUNCTIONS:
@@ -88,7 +88,7 @@ def _check_node(node: exp.Expression) -> None:
         raise UnsafeSqlError("Casting to regclass is not allowed.")
 
 
-def _describe(node: exp.Expression) -> str:
+def _describe(node: exp.Expr) -> str:
     if isinstance(node, exp.Into):
         return "SELECT ... INTO"
     if isinstance(node, exp.Lock):
