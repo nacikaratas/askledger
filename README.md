@@ -43,13 +43,13 @@ flowchart LR
     Q["Question"] --> L["LLM (untrusted)"]
     L -- "SQL text" --> G1["1 AST guard<br/>one SELECT, allow-listed tables<br/>and functions, LIMIT forced<br/>re-emits SQL from the AST"]
     G1 --> G2["2 Cost gate<br/>EXPLAIN, refuse huge plans"]
-    G2 --> DB[("PostgreSQL 16")]
-    subgraph DB [PostgreSQL 16]
+    G2 --> G3
+    subgraph PG [PostgreSQL 16]
         G3["3 Read-only role<br/>SELECT on 5 tables<br/>READ ONLY transaction"] --> G4["4 Row-Level Security<br/>app.tenant_id"] --> G5["5 statement_timeout"]
     end
     G1 -. blocked .-> R["Answer: blocked + reason"]
     G2 -. blocked .-> R
-    DB --> A["Rows + chart"]
+    G5 --> A["Rows + chart"]
 ```
 
 | # | Layer | Stops |
