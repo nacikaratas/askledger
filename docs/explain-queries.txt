@@ -1,0 +1,53 @@
+ set_config
+------------
+ 1
+(1 row)
+
+                                                                             QUERY PLAN
+---------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=529.64..529.65 rows=5 width=55) (actual rows=5 loops=1)
+   ->  Sort  (cost=529.64..530.14 rows=200 width=55) (actual rows=5 loops=1)
+         Sort Key: (sum(((i.quantity)::numeric * i.unit_price))) DESC, c.name
+         Sort Method: top-N heapsort  Memory: 25kB
+         ->  HashAggregate  (cost=523.82..526.32 rows=200 width=55) (actual rows=200 loops=1)
+               Group Key: c.id
+               Batches: 1  Memory Usage: 160kB
+               ->  Hash Join  (cost=161.32..487.41 rows=3641 width=33) (actual rows=5974 loops=1)
+                     Hash Cond: (o.customer_id = c.id)
+                     ->  Hash Join  (cost=149.97..463.43 rows=4733 width=14) (actual rows=5974 loops=1)
+                           Hash Cond: (i.order_id = o.id)
+                           ->  Seq Scan on order_items i  (cost=0.00..293.75 rows=7500 width=14) (actual rows=7500 loops=1)
+                                 Filter: (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::integer)
+                                 Rows Removed by Filter: 2000
+                           ->  Hash  (cost=120.00..120.00 rows=2398 width=8) (actual rows=2389 loops=1)
+                                 Buckets: 4096  Batches: 1  Memory Usage: 126kB
+                                 ->  Seq Scan on orders o  (cost=0.00..120.00 rows=2398 width=8) (actual rows=2389 loops=1)
+                                       Filter: ((status = 'paid'::text) AND (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::integer))
+                                       Rows Removed by Filter: 1411
+                     ->  Hash  (cost=8.85..8.85 rows=200 width=23) (actual rows=200 loops=1)
+                           Buckets: 1024  Batches: 1  Memory Usage: 20kB
+                           ->  Seq Scan on customers c  (cost=0.00..8.85 rows=200 width=23) (actual rows=200 loops=1)
+                                 Filter: (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::integer)
+                                 Rows Removed by Filter: 60
+ Planning Time: 2.701 ms
+ Execution Time: 6.994 ms
+(26 rows)
+
+                                                        QUERY PLAN
+---------------------------------------------------------------------------------------------------------------------------
+ Aggregate  (cost=6328829043.75..6328829043.76 rows=1 width=8)
+   ->  Nested Loop  (cost=0.00..5274141543.75 rows=421875000000 width=0)
+         ->  Nested Loop  (cost=0.00..703731.25 rows=56250000 width=0)
+               ->  Seq Scan on order_items a  (cost=0.00..293.75 rows=7500 width=0)
+                     Filter: (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::integer)
+               ->  Materialize  (cost=0.00..331.25 rows=7500 width=0)
+                     ->  Seq Scan on order_items b  (cost=0.00..293.75 rows=7500 width=0)
+                           Filter: (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::integer)
+         ->  Materialize  (cost=0.00..331.25 rows=7500 width=0)
+               ->  Seq Scan on order_items c  (cost=0.00..293.75 rows=7500 width=0)
+                     Filter: (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::integer)
+ JIT:
+   Functions: 12
+   Options: Inlining true, Optimization true, Expressions true, Deforming true
+(14 rows)
+
