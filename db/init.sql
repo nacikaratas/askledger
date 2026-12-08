@@ -86,22 +86,26 @@ FROM (VALUES (1, 200), (2, 60)) AS t (id, n), generate_series(1, t.n) AS g;
 
 INSERT INTO products (tenant_id, name, category, unit_cost, unit_price)
 SELECT t.id,
-       (ARRAY['Hardware','Software','Services','Supplies','Furniture'])[1 + g % 5] || ' item ' || g,
-       (ARRAY['Hardware','Software','Services','Supplies','Furniture'])[1 + g % 5],
-       c.cost,
-       round((c.cost * (1.15 + random() * 0.65))::numeric, 2)
+       (ARRAY['Hardware','Software','Services','Supplies','Furniture'])[1 + r.g % 5] || ' item ' || r.g,
+       (ARRAY['Hardware','Software','Services','Supplies','Furniture'])[1 + r.g % 5],
+       r.cost,
+       round((r.cost * (1.15 + r.markup * 0.65))::numeric, 2)
 FROM (VALUES (1, 40), (2, 20)) AS t (id, n),
-     generate_series(1, t.n) AS g,
-     LATERAL (SELECT round((5 + random() * 195)::numeric, 2) AS cost) AS c;
+     LATERAL (
+         SELECT g, round((5 + random() * 195)::numeric, 2) AS cost, random() AS markup
+         FROM generate_series(1, t.n) AS g
+     ) AS r;
 
 INSERT INTO orders (tenant_id, customer_id, order_date, status)
 SELECT t.id,
-       t.cbase + 1 + floor(random() * t.ncust)::int,
-       DATE '2025-01-01' + floor(random() * 546)::int,
+       t.cbase + 1 + floor(r.c * t.ncust)::int,
+       DATE '2025-01-01' + floor(r.d * 546)::int,
        CASE WHEN r.p < 0.80 THEN 'paid' WHEN r.p < 0.90 THEN 'pending' WHEN r.p < 0.95 THEN 'cancelled' ELSE 'refunded' END
 FROM (VALUES (1, 0, 200, 3000), (2, 200, 60, 800)) AS t (id, cbase, ncust, norders),
-     generate_series(1, t.norders) AS g,
-     LATERAL (SELECT random() AS p) AS r;
+     LATERAL (
+         -- random() lives in this select list so it is evaluated once per generated row
+         SELECT g, random() AS p, random() AS c, random() AS d FROM generate_series(1, t.norders) AS g
+     ) AS r;
 
 INSERT INTO order_items (tenant_id, order_id, product_id, quantity, unit_price, unit_cost)
 SELECT x.tenant_id, x.order_id, p.id, x.qty, round((p.unit_price * x.disc)::numeric, 2), p.unit_cost
